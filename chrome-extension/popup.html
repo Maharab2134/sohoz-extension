@@ -15,13 +15,20 @@
           <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
         </svg>
       </div>
-      <div>
+      <div class="brand-text">
         <h1>Shohoz Support Suite</h1>
         <p class="subtitle">POS Support Executive Toolkit</p>
       </div>
     </div>
     <div class="header-right">
       <span id="active-domain-pill" class="domain-pill" title="Current active tab">Ready</span>
+      <button id="open-drawer-btn" class="header-action-btn" type="button" title="Toggle Floating Support Drawer on current page">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="15" y1="3" x2="15" y2="21" />
+        </svg>
+        <span>Drawer</span>
+      </button>
     </div>
   </header>
 
@@ -29,18 +36,21 @@
     <button class="tab-btn active" data-tab="replies" role="tab" type="button">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Replies</span>
+      <span id="badge-replies-count" class="tab-count">0</span>
     </button>
     <button class="tab-btn" data-tab="thermal" role="tab" type="button">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       <span>Thermal</span>
     </button>
     <button class="tab-btn" data-tab="analyzer" role="tab" type="button">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span>SOPs</span>
+      <span id="badge-sops-count" class="tab-count">0</span>
     </button>
     <button class="tab-btn" data-tab="qa" role="tab" type="button">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       <span>A-Z Q&amp;A</span>
+      <span id="badge-qa-count" class="tab-count">0</span>
     </button>
   </nav>
 
@@ -48,12 +58,15 @@
     <!-- TAB 1: Quick Reply & Template Manager -->
     <section id="tab-replies" class="tab-panel active">
       <div class="row gap-sm mb-sm">
-        <input id="tpl-search" class="input flex-1" type="text" placeholder="Search Bangla / Banglish replies..." />
-        <button id="tpl-add-toggle" class="btn btn-primary" type="button">+ Add</button>
-        <button id="tpl-restore-btn" class="btn" type="button" title="Load/restore built-in 14 A-Z templates">Pack</button>
+        <div class="search-wrap flex-1">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="tpl-search" class="input input-search" type="text" placeholder="Search Bangla / Banglish replies..." />
+        </div>
+        <button id="tpl-add-toggle" class="btn btn-primary" type="button">+ New</button>
+        <button id="tpl-restore-btn" class="btn" type="button" title="Restore any missing built-in A-Z templates">Defaults</button>
       </div>
 
-      <div class="filter-pills mb-sm">
+      <div class="filter-pills mb-sm" id="tpl-cat-pills">
         <button class="pill active" data-cat="All" type="button">All</button>
         <button class="pill" data-cat="Bangla" type="button">Bangla</button>
         <button class="pill" data-cat="Banglish" type="button">Banglish</button>
@@ -62,17 +75,20 @@
       <form id="tpl-form" class="card form-card hidden">
         <input type="hidden" id="tpl-edit-id" />
         <div class="form-title" id="tpl-form-title">New Support Template</div>
-        <div class="row gap-sm mb-xs">
-          <input id="tpl-title" class="input flex-1" type="text" placeholder="Template title..." required />
-          <select id="tpl-category" class="input select-sm">
-            <option value="Bangla">Bangla</option>
-            <option value="Banglish">Banglish</option>
-          </select>
-        </div>
-        <textarea id="tpl-text" class="input textarea mb-xs" rows="3" placeholder="Write response template..." required></textarea>
-        <div class="row justify-end gap-sm">
-          <button id="tpl-cancel-btn" class="btn" type="button">Cancel</button>
-          <button class="btn btn-primary" type="submit">Save Template</button>
+        <div class="field-grid">
+          <input id="tpl-title" class="input" type="text" placeholder="Template title (e.g. Polite Greeting)" required />
+          <div class="row gap-sm">
+            <select id="tpl-category" class="input flex-1">
+              <option value="Bangla">Bangla</option>
+              <option value="Banglish">Banglish</option>
+            </select>
+            <input id="tpl-tag" class="input flex-1" type="text" placeholder="Topic tag (e.g. POS & Print)" />
+          </div>
+          <textarea id="tpl-text" class="input textarea" rows="3" placeholder="Write response template..." required></textarea>
+          <div class="row justify-end gap-sm">
+            <button id="tpl-cancel-btn" class="btn btn-xs" type="button">Cancel</button>
+            <button class="btn btn-primary btn-xs" type="submit">Save Template</button>
+          </div>
         </div>
       </form>
 
@@ -82,107 +98,174 @@
     <!-- TAB 2: Thermal POS Receipt & Logo Formatter -->
     <section id="tab-thermal" class="tab-panel">
       <div class="card mb-sm">
-        <div class="row justify-between items-center mb-xs">
-          <span class="section-label">Receipt Header Formatter</span>
+        <div class="row justify-between items-center gap-sm">
+          <div class="segmented" id="thermal-subtab-toggle">
+            <button type="button" class="seg-btn active" data-subtab="receipt">Receipt Layout</button>
+            <button type="button" class="seg-btn" data-subtab="logo">B&amp;W Logo</button>
+          </div>
           <div class="segmented" id="paper-width-toggle">
-            <button type="button" class="seg-btn active" data-width="32">58mm (32)</button>
-            <button type="button" class="seg-btn" data-width="48">80mm (48)</button>
+            <button type="button" class="seg-btn active" data-width="32">58mm</button>
+            <button type="button" class="seg-btn" data-width="48">80mm</button>
           </div>
         </div>
-
-        <div class="field-grid">
-          <input id="rcpt-shop" class="input" type="text" placeholder="Shop Name (e.g. PADMA SUPER SHOP)" />
-          <textarea id="rcpt-address" class="input textarea" rows="2" placeholder="Multi-line Address..."></textarea>
-          <div class="row gap-sm">
-            <input id="rcpt-mobile" class="input flex-1" type="text" placeholder="Mobile Number" />
-            <input id="rcpt-footer" class="input flex-1" type="text" placeholder="Footer / Tagline" />
-          </div>
-        </div>
-
-        <div class="preview-header mt-sm">
-          <label class="checkbox-label">
-            <input id="rcpt-sample-items" type="checkbox" />
-            <span>Preview with sample items</span>
-          </label>
-          <button id="rcpt-copy-btn" class="btn btn-primary btn-xs" type="button">Copy Header</button>
-        </div>
-        <pre id="rcpt-preview" class="thermal-preview"></pre>
       </div>
 
-      <div class="card">
-        <div class="row justify-between items-center mb-xs">
-          <span class="section-label">Thermal Logo Processor (B&amp;W)</span>
-          <span id="logo-size-badge" class="badge badge-teal">384px (58mm)</span>
+      <div id="thermal-sub-receipt">
+        <div class="card mb-sm">
+          <div class="row justify-between items-center mb-xs">
+            <span class="section-label">Shop Receipt Details</span>
+            <button id="rcpt-reset-btn" class="btn btn-xs" type="button">Reset</button>
+          </div>
+          <div class="field-grid">
+            <input id="rcpt-shop" class="input" type="text" placeholder="Shop Name (e.g. PADMA SUPER SHOP)" />
+            <textarea id="rcpt-address" class="input textarea" rows="2" placeholder="Multi-line Shop Address..."></textarea>
+            <div class="row gap-sm">
+              <input id="rcpt-mobile" class="input flex-1" type="text" placeholder="Mobile Number" />
+              <input id="rcpt-footer" class="input flex-1" type="text" placeholder="Footer / Tagline" />
+            </div>
+          </div>
         </div>
 
-        <div class="row gap-sm items-center mb-xs">
-          <input id="logo-file" class="file-input flex-1" type="file" accept="image/*" />
-          <button id="logo-download-btn" class="btn btn-primary btn-xs" type="button" disabled>Download PNG</button>
+        <div class="card">
+          <div class="preview-header">
+            <label class="checkbox-label">
+              <input id="rcpt-sample-items" type="checkbox" checked />
+              <span>Show sample items</span>
+            </label>
+            <button id="rcpt-copy-btn" class="btn btn-primary btn-xs" type="button">Copy Receipt Text</button>
+          </div>
+          <pre id="rcpt-preview" class="thermal-preview"></pre>
         </div>
+      </div>
 
-        <div class="row items-center gap-sm mb-xs">
-          <label for="logo-threshold" class="muted">Threshold:</label>
-          <input id="logo-threshold" type="range" min="60" max="220" value="150" class="flex-1" />
-          <span id="logo-threshold-val" class="muted">150</span>
-          <label class="checkbox-label">
-            <input id="logo-invert" type="checkbox" />
-            <span>Invert</span>
-          </label>
-        </div>
+      <div id="thermal-sub-logo" class="hidden">
+        <div class="card">
+          <div class="row justify-between items-center mb-xs">
+            <span class="section-label">Thermal B&amp;W Logo Converter</span>
+            <span id="logo-size-badge" class="badge badge-teal">384px (58mm)</span>
+          </div>
+          <p class="muted mb-sm">Converts any logo into high-contrast black &amp; white on a pure white background sized for POS thermal printers.</p>
 
-        <div class="canvas-wrap">
-          <canvas id="logo-canvas" width="384" height="120"></canvas>
-          <div id="logo-placeholder" class="canvas-placeholder">Upload a shop logo to convert to pure B&amp;W</div>
+          <div class="row gap-sm items-center mb-sm">
+            <label class="file-btn flex-1">
+              <input id="logo-file" type="file" accept="image/*" class="hidden" />
+              <span id="logo-file-label">Choose Logo Image...</span>
+            </label>
+            <button id="logo-download-btn" class="btn btn-primary" type="button" disabled>Download PNG</button>
+          </div>
+
+          <div class="row items-center gap-sm mb-sm">
+            <label for="logo-threshold" class="muted">Contrast:</label>
+            <input id="logo-threshold" type="range" min="60" max="220" value="150" class="flex-1" />
+            <span id="logo-threshold-val" class="badge">150</span>
+            <label class="checkbox-label">
+              <input id="logo-invert" type="checkbox" />
+              <span>Invert</span>
+            </label>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="logo-canvas" width="384" height="120"></canvas>
+            <div id="logo-placeholder" class="canvas-placeholder">Upload a shop logo (PNG, JPG, SVG) to preview B&amp;W thermal output</div>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- TAB 3: Auto-Page Analyzer, Auto-Crawler & SOP Guide -->
     <section id="tab-analyzer" class="tab-panel">
-      <div class="card mb-sm">
-        <div class="row gap-sm mb-xs">
-          <button id="analyze-page-btn" class="btn btn-primary flex-1" type="button">Analyze Current Page</button>
-          <button id="sop-import-btn" class="btn" type="button">Import</button>
-          <button id="sop-export-btn" class="btn" type="button">JSON</button>
-          <button id="sop-export-md-btn" class="btn" type="button">MD</button>
-          <input id="sop-file-input" type="file" accept=".json,application/json" class="hidden" />
+      <!-- List / Workspace View -->
+      <div id="sop-home-view">
+        <div class="card card-accent mb-sm">
+          <div class="row gap-sm mb-xs">
+            <button id="analyze-page-btn" class="btn btn-primary flex-1" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Analyze This Page</span>
+            </button>
+            <button id="crawl-panel-toggle" class="btn" type="button">Auto-Crawl</button>
+            <button id="sop-tools-toggle" class="btn" type="button">Tools</button>
+          </div>
+          <div class="row justify-between items-center gap-sm">
+            <label class="checkbox-label">
+              <input id="deep-inspect-toggle" type="checkbox" checked />
+              <span>Click safe buttons/tabs (ask permission for important clicks)</span>
+            </label>
+          </div>
+          <div id="analyze-status" class="status-line mt-xs">Ready to scan active page and write structured SOP.</div>
         </div>
-        <div id="analyze-status" class="muted">Scans active tab DOM (inputs, buttons, tables) and saves SOP.</div>
-      </div>
 
-      <div class="card mb-sm">
-        <div class="row justify-between items-center mb-xs">
-          <span class="section-label">Auto-Crawl POS Site(s)</span>
-          <span class="badge badge-teal">In-Browser</span>
+        <!-- Permission Prompt for Important Clicks -->
+        <div id="important-permission-card" class="card card-warn mb-sm hidden"></div>
+
+        <!-- Collapsible Auto-Crawl Panel -->
+        <div id="crawl-panel" class="card mb-sm hidden">
+          <div class="row justify-between items-center mb-xs">
+            <span class="section-label">Auto-Crawl All POS Pages</span>
+            <span class="badge badge-teal">Logged-in Session</span>
+          </div>
+          <textarea id="crawl-urls" class="input textarea mb-xs" rows="2" placeholder="https://padma.ssbd.site/home (one URL per line)"></textarea>
+          <div class="row gap-sm items-center mb-xs">
+            <select id="crawl-max-pages" class="input select-sm" title="Max pages per domain">
+              <option value="10">10 pages</option>
+              <option value="25" selected>25 pages</option>
+              <option value="50">50 pages</option>
+              <option value="100">100 pages</option>
+            </select>
+            <select id="crawl-pace" class="input select-sm" title="Wait time per button/page">
+              <option value="850" selected>Thorough</option>
+              <option value="400">Fast</option>
+            </select>
+            <button id="crawl-start-btn" class="btn btn-primary flex-1" type="button">Start Auto-Crawl</button>
+            <button id="crawl-stop-btn" class="btn btn-danger hidden" type="button">Stop</button>
+          </div>
+          <label class="checkbox-label mb-xs">
+            <input id="crawl-skip-visited" type="checkbox" checked />
+            <span>Skip already-visited pages (don't visit saved pages again)</span>
+          </label>
+          <div id="crawl-progress-wrap" class="progress-wrap hidden">
+            <div class="progress-bar"><div id="crawl-progress-fill" class="progress-fill" style="width: 0%"></div></div>
+            <div class="row justify-between muted mt-xs">
+              <span id="crawl-stats-pages">0 pages saved</span>
+              <span id="crawl-stats-interactions">0 tabs/modals clicked</span>
+            </div>
+          </div>
+          <div id="crawl-status" class="muted mt-xs">Visits sidebar &amp; menu pages, safely inspects tabs/modals, and writes SOPs.</div>
         </div>
-        <textarea id="crawl-urls" class="input textarea mb-xs" rows="2" placeholder="https://padma.ssbd.site/home (one URL per line)"></textarea>
-        <div class="row gap-sm items-center">
-          <select id="crawl-max-pages" class="input select-sm" title="Max pages per domain">
-            <option value="10">10 pages</option>
-            <option value="25" selected>25 pages</option>
-            <option value="50">50 pages</option>
+
+        <!-- Collapsible Tools & Custom Domains Panel -->
+        <div id="sop-tools-panel" class="card mb-sm hidden">
+          <div class="section-label mb-xs">Import, Export &amp; Domains</div>
+          <div class="tools-grid mb-sm">
+            <button id="sop-import-btn" class="btn btn-xs" type="button">Import JSON</button>
+            <button id="sop-export-btn" class="btn btn-xs" type="button">Export JSON</button>
+            <button id="sop-export-md-btn" class="btn btn-xs" type="button">Export Manual (.md)</button>
+            <button id="sop-clear-all-btn" class="btn btn-xs btn-danger" type="button">Clear All</button>
+            <input id="sop-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+          <div class="muted mb-xs">Custom POS Domains (enables floating assistant outside *.ssbd.site):</div>
+          <div class="row gap-sm">
+            <input id="custom-domain-input" class="input flex-1" type="text" placeholder="e.g. pos.myclient.com" />
+            <button id="add-domain-btn" class="btn btn-primary btn-xs" type="button">Add</button>
+          </div>
+          <div id="custom-domain-list" class="domain-chips mt-xs"></div>
+        </div>
+
+        <!-- Search & Domain Filter -->
+        <div class="row gap-sm mb-sm items-center">
+          <div class="search-wrap flex-1">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="sop-search" class="input input-search" type="text" placeholder="Search SOP title, button, field, text..." />
+          </div>
+          <select id="sop-domain-filter" class="input select-md" title="Filter by domain">
+            <option value="All">All Domains</option>
           </select>
-          <button id="crawl-start-btn" class="btn btn-primary flex-1" type="button">Start Auto-Crawl</button>
-          <button id="crawl-stop-btn" class="btn btn-danger hidden" type="button">Stop</button>
         </div>
-        <div id="crawl-status" class="muted mt-xs">Uses your logged-in Chrome session to crawl sidebar/menu pages.</div>
+
+        <div id="sop-list" class="list-stack"></div>
       </div>
 
-      <div class="card mb-sm">
-        <div class="section-label mb-xs">Custom POS Domains (Floating Widget)</div>
-        <div class="row gap-sm">
-          <input id="custom-domain-input" class="input flex-1" type="text" placeholder="e.g. pos.myclient.com" />
-          <button id="add-domain-btn" class="btn btn-primary" type="button">Add</button>
-        </div>
-        <div id="custom-domain-list" class="domain-chips mt-xs"></div>
-      </div>
-
-      <div class="row gap-sm mb-xs items-center">
-        <input id="sop-search" class="input flex-1" type="text" placeholder="Filter saved SOPs by domain, title..." />
-        <span id="sop-count" class="badge">0 SOPs</span>
-      </div>
-
-      <div id="sop-list" class="list-stack"></div>
+      <!-- Full Structured SOP Detail View -->
+      <div id="sop-detail-view" class="hidden"></div>
     </section>
 
     <!-- TAB 4: A-Z Support Executive Q&A & Escalation Builder -->
@@ -191,9 +274,9 @@
         <div class="row justify-between items-center">
           <div>
             <div class="section-label">Dev Escalation Ticket Generator</div>
-            <div class="muted">Format clean bug/custom requests for dev team</div>
+            <div class="muted">Format a clean Slack/WhatsApp ticket for the dev team</div>
           </div>
-          <button id="ticket-toggle-btn" class="btn btn-xs btn-primary" type="button">Open</button>
+          <button id="ticket-toggle-btn" class="btn btn-xs btn-primary" type="button">New Ticket</button>
         </div>
 
         <form id="ticket-form" class="hidden mt-sm">
@@ -217,14 +300,17 @@
             </div>
             <textarea id="tkt-steps" class="input textarea" rows="2" placeholder="Steps / client details / invoice no..."></textarea>
             <div class="row justify-end gap-sm">
-              <button class="btn btn-primary btn-xs" type="submit">Copy Ticket for Slack/WhatsApp</button>
+              <button class="btn btn-primary btn-xs" type="submit">Copy Ticket</button>
             </div>
           </div>
         </form>
       </div>
 
       <div class="row gap-sm mb-xs">
-        <input id="qa-search" class="input flex-1" type="text" placeholder="Search A-Z POS questions (print, barcode, stock, 419)..." />
+        <div class="search-wrap flex-1">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="qa-search" class="input input-search" type="text" placeholder="Search A-Z POS questions (print, barcode, stock, 419)..." />
+        </div>
       </div>
 
       <div class="filter-pills scroll-pills mb-sm" id="qa-cat-pills">
@@ -243,6 +329,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="support_data.js"></script>
+  <script src="sop_analyzer.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

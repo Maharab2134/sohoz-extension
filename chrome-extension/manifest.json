@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Shohoz Support Suite",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "All-in-one support automation suite for Shohoz Software POS (*.ssbd.site & custom client domains).",
   "permissions": [
     "storage",
@@ -40,6 +40,7 @@
       ],
       "js": [
         "support_data.js",
+        "sop_analyzer.js",
         "content.js"
       ],
       "css": [

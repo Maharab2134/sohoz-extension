@@ -172,7 +172,7 @@ async function syncCustomDomainScripts() {
         {
           id: SCRIPT_ID,
           matches,
-          js: ['support_data.js', 'content.js'],
+          js: ['support_data.js', 'sop_analyzer.js', 'content.js'],
           css: ['content.css'],
           runAt: 'document_idle'
         }
@@ -186,7 +186,23 @@ async function syncCustomDomainScripts() {
 // ==================================================
 // In-Extension Multi-Domain Auto-Crawler
 // ==================================================
-const SKIP_LINK_RE = /(logout|signout|sign-out|log-out|delete|destroy|remove|reset|javascript:|mailto:|tel:|^#)/i;
+const SKIP_LINK_RE = /(logout|signout|sign-out|log-out|password|2fa|otp|delete|destroy|remove|reset|print|export|download|add[-_]?friend|friend|follow|javascript:|mailto:|tel:|^#)/i;
+const BLOCKED_SOCIAL_HOST_RE =
+  /(^|\.)(facebook\.com|fb\.com|messenger\.com|instagram\.com|threads\.net|whatsapp\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|tiktok\.com|reddit\.com|discord\.com|telegram\.org|snapchat\.com|pinterest\.com|google\.com|gmail\.com|github\.com|gitlab\.com|amazon\.|daraz\.)/i;
+
+function canonicalizeUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    u.hash = '';
+    if (u.pathname.length > 1 && u.pathname.endsWith('/')) {
+      u.pathname = u.pathname.replace(/\/+$/, '');
+    }
+    u.searchParams.sort();
+    return u.toString();
+  } catch (_) {
+    return String(rawUrl || '').trim();
+  }
+}
 
 function normalizeSameOriginUrl(baseUrl, href, origin) {
   if (!href || SKIP_LINK_RE.test(href)) return null;
@@ -194,135 +210,11 @@ function normalizeSameOriginUrl(baseUrl, href, origin) {
     const resolved = new URL(href, baseUrl);
     if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') return null;
     if (resolved.origin !== origin) return null;
-    resolved.hash = '';
-    return resolved.toString();
+    if (resolved.searchParams.has('page')) return null;
+    return canonicalizeUrl(resolved.toString());
   } catch (_) {
     return null;
   }
-}
-
-function pageDomExtractorFunc() {
-  const clean = (t) => (t || '').replace(/\s+/g, ' ').trim();
-  const unique = (arr) => [...new Set(arr.filter(Boolean))];
-  const isVisible = (el) => {
-    if (!el || el.closest('#shohoz-support-root')) return false;
-    const st = window.getComputedStyle(el);
-    return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0';
-  };
-
-  const navSelectors = [
-    'nav a[href]',
-    'aside a[href]',
-    '.sidebar a[href]',
-    '.main-sidebar a[href]',
-    '.nav-sidebar a[href]',
-    '.navbar a[href]',
-    '.menu a[href]',
-    '[role="navigation"] a[href]'
-  ];
-  const navLinks = [];
-  const seenHref = new Set();
-  document.querySelectorAll(navSelectors.join(',')).forEach((el) => {
-    const href = el.getAttribute('href');
-    if (!href || seenHref.has(href)) return;
-    seenHref.add(href);
-    navLinks.push({
-      text: clean(el.innerText || el.getAttribute('title') || ''),
-      href
-    });
-  });
-
-  const inputs = [];
-  document
-    .querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select, textarea')
-    .forEach((el) => {
-      if (!isVisible(el)) return;
-      let labelText = '';
-      if (el.id) {
-        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (lbl) labelText = clean(lbl.innerText);
-      }
-      if (!labelText) {
-        const parentLbl = el.closest('label');
-        if (parentLbl) labelText = clean(parentLbl.innerText);
-      }
-      if (!labelText) {
-        const group = el.closest('.form-group, .mb-3, .field, .input-group, td');
-        if (group) {
-          const lbl = group.querySelector('label, .control-label, .form-label');
-          if (lbl) labelText = clean(lbl.innerText);
-        }
-      }
-      if (!labelText) {
-        labelText = clean(el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || '');
-      }
-      if (!labelText) return;
-      if (el.tagName.toLowerCase() === 'select') {
-        const opts = Array.from(el.options)
-          .map((o) => clean(o.text))
-          .filter((t) => t && !/^(--|select|choose)/i.test(t))
-          .slice(0, 5);
-        labelText = opts.length ? `${labelText} [Dropdown: ${opts.join(', ')}]` : `${labelText} [Dropdown]`;
-      }
-      inputs.push(labelText);
-    });
-
-  const buttons = [];
-  document
-    .querySelectorAll('button, input[type="submit"], input[type="button"], a.btn, [role="button"]')
-    .forEach((el) => {
-      if (!isVisible(el)) return;
-      const text = clean(el.innerText || el.value || el.getAttribute('title') || el.getAttribute('aria-label') || '');
-      if (text && text.length <= 60) buttons.push(text);
-    });
-
-  const tableHeaders = [];
-  document.querySelectorAll('table').forEach((table) => {
-    if (!isVisible(table)) return;
-    let ths = Array.from(table.querySelectorAll('thead th'));
-    if (ths.length === 0) {
-      const firstRow = table.querySelector('tr');
-      if (firstRow) ths = Array.from(firstRow.querySelectorAll('th'));
-    }
-    ths.forEach((th) => {
-      const text = clean(th.innerText);
-      if (text) tableHeaders.push(text);
-    });
-  });
-
-  const domain = window.location.hostname;
-  const path = window.location.pathname || '/';
-  const slug = `${domain}_${path}`.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
-  const parts = path.split('/').filter(Boolean);
-  const category = parts[0] ? parts[0].toLowerCase() : 'home';
-  const title = clean(document.title) || path;
-
-  const uInputs = unique(inputs);
-  const uButtons = unique(buttons);
-  const uTables = unique(tableHeaders);
-
-  const summaryParts = [`Module: ${title}`];
-  if (uInputs.length) summaryParts.push(`Fields (${uInputs.length}): ${uInputs.slice(0, 8).join(', ')}`);
-  if (uButtons.length) summaryParts.push(`Actions (${uButtons.length}): ${uButtons.slice(0, 8).join(', ')}`);
-  if (uTables.length) summaryParts.push(`Columns: ${uTables.slice(0, 10).join(', ')}`);
-
-  return {
-    sop: {
-      id: `sop_${slug.slice(0, 80)}`,
-      domain,
-      url: window.location.href,
-      path,
-      title,
-      category,
-      inputs: uInputs,
-      buttons: uButtons,
-      tableHeaders: uTables,
-      notes: summaryParts.join(' | '),
-      updatedAt: new Date().toISOString(),
-      source: 'extension-auto-crawler'
-    },
-    navLinks
-  };
 }
 
 function waitForTabComplete(tabId, timeoutMs = 15000) {
@@ -338,7 +230,7 @@ function waitForTabComplete(tabId, timeoutMs = 15000) {
 
     const onUpdated = (updatedId, changeInfo) => {
       if (updatedId === tabId && changeInfo.status === 'complete') {
-        setTimeout(() => finish(true), 450);
+        setTimeout(() => finish(true), 800);
       }
     };
 
@@ -347,7 +239,7 @@ function waitForTabComplete(tabId, timeoutMs = 15000) {
 
     chrome.tabs.get(tabId).then((t) => {
       if (t?.status === 'complete') {
-        setTimeout(() => finish(true), 450);
+        setTimeout(() => finish(true), 800);
       }
     }).catch(() => finish(false));
   });
@@ -364,22 +256,64 @@ async function upsertSopInStorage(entry) {
   const list = Array.isArray(current[STORAGE_KEYS.SOPS]) ? current[STORAGE_KEYS.SOPS] : [];
   const idx = list.findIndex((item) => item.id === entry.id);
   if (idx >= 0) {
-    list[idx] = { ...list[idx], ...entry };
+    const preservedNotes = list[idx].customNotes || '';
+    list[idx] = { ...list[idx], ...entry, customNotes: entry.customNotes || preservedNotes };
   } else {
     list.unshift(entry);
   }
   await chrome.storage.local.set({ [STORAGE_KEYS.SOPS]: list });
 }
 
-async function runAutoCrawl(startUrls, maxPagesPerDomain = 20) {
+async function runAutoCrawl(startUrls, maxPagesPerDomain = 25, deepInspect = true, paceMs = 800, skipVisited = true) {
   crawlStopRequested = false;
   let totalCrawled = 0;
+  let interactionsCount = 0;
   let skippedAuth = 0;
+  let skippedAlreadyVisited = 0;
+  const maxTotal = Math.max(1, startUrls.length * maxPagesPerDomain);
+
+  // Build global visited set across the whole crawl (and saved SOPs when skipVisited is enabled)
+  const visited = new Set();
+  const visitedSopIds = new Set();
+  const savedLinksByOrigin = new Map();
+  const sopsWithLinks = new Set();
+
+  if (skipVisited) {
+    const stored = await chrome.storage.local.get([STORAGE_KEYS.SOPS]);
+    const existingSops = Array.isArray(stored[STORAGE_KEYS.SOPS]) ? stored[STORAGE_KEYS.SOPS] : [];
+    for (const s of existingSops) {
+      if (s?.id) visitedSopIds.add(s.id);
+      if (s?.url) {
+        visited.add(canonicalizeUrl(s.url));
+      } else if (s?.domain && s?.path) {
+        const cleanPath = s.path === '/' ? '/' : s.path.replace(/\/+$/, '');
+        visited.add(`https://${s.domain}${cleanPath}`);
+      }
+      if (Array.isArray(s?.discoveredLinks) && s.discoveredLinks.length > 0 && s.url) {
+        try {
+          const orig = new URL(s.url).origin;
+          if (!savedLinksByOrigin.has(orig)) savedLinksByOrigin.set(orig, []);
+          const arr = savedLinksByOrigin.get(orig);
+          for (const lnk of s.discoveredLinks) {
+            const c = canonicalizeUrl(lnk);
+            if (!arr.includes(c)) arr.push(c);
+          }
+          sopsWithLinks.add(canonicalizeUrl(s.url));
+        } catch (_) {
+          // Ignore malformed saved URL
+        }
+      }
+    }
+  }
 
   await setCrawlState({
     running: true,
     crawledCount: 0,
+    queueCount: startUrls.length,
+    interactionsCount: 0,
+    maxPages: maxTotal,
     currentUrl: startUrls[0] || '',
+    currentTitle: '',
     message: 'Starting background crawler...'
   });
 
@@ -396,59 +330,148 @@ async function runAutoCrawl(startUrls, maxPagesPerDomain = 20) {
         continue;
       }
 
-      const origin = startParsed.origin;
-      const queue = [startParsed.toString()];
-      const visited = new Set();
+      if (BLOCKED_SOCIAL_HOST_RE.test(startParsed.hostname)) {
+        await setCrawlState({
+          running: false,
+          message: `Blocked "${startParsed.hostname}": Auto-Crawl only runs on POS systems, not social/personal websites.`
+        });
+        return;
+      }
 
-      while (queue.length > 0 && visited.size < maxPagesPerDomain) {
+      const origin = startParsed.origin;
+      const canonStart = canonicalizeUrl(startParsed.toString());
+      const queue = [];
+      let pagesScannedThisDomain = 0;
+
+      // Seed queue with any unvisited links discovered from earlier scans of this domain
+      const knownDomainLinks = savedLinksByOrigin.get(origin) || [];
+      for (const lnk of knownDomainLinks) {
+        if (!visited.has(lnk) && !queue.includes(lnk)) {
+          queue.push(lnk);
+        }
+      }
+
+      let seedDiscoveryOnlyUrl = null;
+      if (!visited.has(canonStart)) {
+        queue.unshift(canonStart);
+      } else if (queue.length === 0) {
+        if (sopsWithLinks.has(canonStart)) {
+          skippedAlreadyVisited++;
+          continue;
+        }
+        // Start page was previously scanned without storing nav links: discover links once without re-scanning it
+        seedDiscoveryOnlyUrl = canonStart;
+        queue.push(canonStart);
+      } else {
+        skippedAlreadyVisited++;
+      }
+
+      while (queue.length > 0 && pagesScannedThisDomain < maxPagesPerDomain) {
         if (crawlStopRequested) break;
         const targetUrl = queue.shift();
-        if (visited.has(targetUrl)) continue;
-        visited.add(targetUrl);
+        const canonTarget = canonicalizeUrl(targetUrl);
+        const isDiscoveryOnly = seedDiscoveryOnlyUrl === canonTarget;
+
+        if (!isDiscoveryOnly && visited.has(canonTarget)) {
+          skippedAlreadyVisited++;
+          continue;
+        }
+        visited.add(canonTarget);
 
         await setCrawlState({
           running: true,
           crawledCount: totalCrawled,
-          currentUrl: targetUrl,
-          message: `Scanning (${visited.size}/${maxPagesPerDomain}): ${targetUrl}`
+          queueCount: queue.length,
+          interactionsCount,
+          maxPages: maxTotal,
+          currentUrl: canonTarget,
+          message: isDiscoveryOnly
+            ? `Finding unvisited menu links from ${canonTarget}`
+            : `Scanning (${pagesScannedThisDomain + 1}/${maxPagesPerDomain}): ${canonTarget}`
         });
 
         try {
-          await chrome.tabs.update(activeCrawlTabId, { url: targetUrl });
+          await chrome.tabs.update(activeCrawlTabId, { url: canonTarget });
           const loaded = await waitForTabComplete(activeCrawlTabId, 15000);
           if (!loaded) continue;
 
           const liveTab = await chrome.tabs.get(activeCrawlTabId);
-          const finalUrl = liveTab?.url || targetUrl;
+          const finalUrl = canonicalizeUrl(liveTab?.url || canonTarget);
           const finalParsed = new URL(finalUrl);
 
           if (
             finalParsed.pathname.toLowerCase().includes('login') &&
-            !new URL(targetUrl).pathname.toLowerCase().includes('login')
+            !new URL(canonTarget).pathname.toLowerCase().includes('login')
           ) {
             skippedAuth++;
             continue;
           }
 
+          if (!isDiscoveryOnly && finalUrl !== canonTarget && visited.has(finalUrl)) {
+            skippedAlreadyVisited++;
+            continue;
+          }
+          visited.add(finalUrl);
+
+          await chrome.scripting.executeScript({
+            target: { tabId: activeCrawlTabId },
+            files: ['sop_analyzer.js']
+          });
+
           const results = await chrome.scripting.executeScript({
             target: { tabId: activeCrawlTabId },
-            func: pageDomExtractorFunc
+            func: (inspectFlag, pace) =>
+              globalThis.SHOHOZ_SOP_ANALYZER.analyzePage({ deepInspect: inspectFlag, expandNav: true, paceMs: pace }),
+            args: [isDiscoveryOnly ? false : deepInspect, paceMs]
           });
 
           const payload = results?.[0]?.result;
-          if (!payload?.sop) continue;
+          if (!payload) continue;
 
-          await upsertSopInStorage(payload.sop);
-          totalCrawled++;
-
+          const discoveredLinks = [];
           for (const link of payload.navLinks || []) {
             const nextUrl = normalizeSameOriginUrl(finalUrl, link.href, origin);
-            if (nextUrl && !visited.has(nextUrl) && !queue.includes(nextUrl)) {
+            if (!nextUrl) continue;
+            if (!discoveredLinks.includes(nextUrl)) discoveredLinks.push(nextUrl);
+            if (!visited.has(nextUrl) && !queue.includes(nextUrl)) {
               queue.push(nextUrl);
             }
           }
+
+          if (isDiscoveryOnly) {
+            seedDiscoveryOnlyUrl = null;
+            if (payload.sop?.id) {
+              await upsertSopInStorage({ id: payload.sop.id, discoveredLinks });
+            }
+            skippedAlreadyVisited++;
+            continue;
+          }
+
+          if (!payload.sop) continue;
+          if (skipVisited && visitedSopIds.has(payload.sop.id)) {
+            skippedAlreadyVisited++;
+            continue;
+          }
+
+          visitedSopIds.add(payload.sop.id);
+          payload.sop.discoveredLinks = discoveredLinks;
+          await upsertSopInStorage(payload.sop);
+          totalCrawled++;
+          pagesScannedThisDomain++;
+          interactionsCount += payload.sop.interactions?.length || 0;
+
+          await setCrawlState({
+            running: true,
+            crawledCount: totalCrawled,
+            queueCount: queue.length,
+            interactionsCount,
+            maxPages: maxTotal,
+            currentUrl: finalUrl,
+            currentTitle: payload.sop.title || '',
+            message: `Saved "${payload.sop.title || finalParsed.pathname}" (${queue.length} queued)`
+          });
         } catch (err) {
-          console.warn('[Shohoz Crawl] Error on', targetUrl, err);
+          console.warn('[Shohoz Crawl] Error on', canonTarget, err);
         }
       }
     }
@@ -463,15 +486,20 @@ async function runAutoCrawl(startUrls, maxPagesPerDomain = 20) {
     }
 
     const finalMsg = crawlStopRequested
-      ? `Stopped. Saved ${totalCrawled} page SOP(s).`
+      ? `Stopped. Saved ${totalCrawled} new page SOP(s), ${interactionsCount} tab/modal inspection(s).`
       : skippedAuth > 0 && totalCrawled === 0
         ? 'Redirected to login. Please log into the POS in Chrome first, then re-run.'
-        : `Completed! Saved ${totalCrawled} page SOP(s).`;
+        : totalCrawled === 0 && skippedAlreadyVisited > 0
+          ? 'All discovered pages are already visited! Uncheck "Skip already visited" to re-crawl.'
+          : `Completed! Saved ${totalCrawled} new page SOP(s) & inspected ${interactionsCount} triggers.${skippedAlreadyVisited ? ` (${skippedAlreadyVisited} already-visited skipped)` : ''}`;
 
     await setCrawlState({
       running: false,
       crawledCount: totalCrawled,
+      queueCount: 0,
+      interactionsCount,
       currentUrl: '',
+      currentTitle: '',
       message: finalMsg
     });
   }
@@ -547,8 +575,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message?.type === 'START_AUTO_CRAWL') {
     const urls = Array.isArray(message.urls) ? message.urls : [];
-    const maxPages = Number(message.maxPages) || 20;
-    runAutoCrawl(urls, maxPages);
+    const maxPages = Number(message.maxPages) || 25;
+    const deepInspect = message.deepInspect !== false;
+    const paceMs = Number(message.paceMs) || 800;
+    const skipVisited = message.skipVisited !== false;
+    runAutoCrawl(urls, maxPages, deepInspect, paceMs, skipVisited);
     sendResponse({ ok: true });
     return true;
   }
